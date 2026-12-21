@@ -188,7 +188,7 @@ const paymentSchema = new Schema(
     amount: { type: Number, required: true, min: 0 },
     currency: { type: String, default: "usd" },
     method: { type: String, default: "card" },
-    gateway: { type: String, enum: ["stripe", "demo"], default: "demo" },
+    gateway: { type: String, enum: ["sslcommerz", "demo"], default: "demo" },
     status: { type: String, enum: ["PENDING", "PAID", "FAILED", "CANCELLED"], default: "PENDING", index: true },
     paidAt: { type: Date, default: null },
     failureReason: { type: String, default: "" },

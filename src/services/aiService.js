@@ -125,7 +125,7 @@ For a pickup, select the **Organic Waste** category and give an estimated weight
 
 If your item is a large appliance or contains refrigerant, mention it so we can advise on special handling.`;
   }
-  if (has("fee", "fees", "price", "prices", "pricing", "cost", "costs", "pay", "payment", "payments", "charge", "charged", "refund", "invoice", "receipt", "checkout", "gateway", "stripe")) {
+  if (has("fee", "fees", "price", "prices", "pricing", "cost", "costs", "pay", "payment", "payments", "charge", "charged", "refund", "invoice", "receipt", "checkout", "gateway", "stripe", "sslcommerz", "bkash", "card")) {
     return `Here is how fees and payments work on EcoLoop:
 
 - **Estimated fee** – when you submit a request, each category's current price per kg is multiplied by your estimated weight. This is only an estimate; current rates are listed on the **Waste Categories** page.

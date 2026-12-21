@@ -13,12 +13,12 @@ router.get("/health", (_req, res) => {
 router.get("/config", (_req, res) => {
   res.json({
     googleEnabled: env.googleEnabled,
-    paymentGateway: env.stripeEnabled ? "stripe" : "demo",
+    paymentGateway: env.sslcommerzEnabled ? "sslcommerz" : "demo",
     aiEnabled: Boolean(env.geminiApiKey),
     cloudinaryEnabled: env.cloudinaryEnabled,
     currency: env.currency,
     currencySymbol: env.currencySymbol,
-    demoMode: env.autoSeed || !env.stripeEnabled,
+    demoMode: env.autoSeed || !env.sslcommerzEnabled,
   });
 });
 

@@ -38,9 +38,10 @@ export const env = {
 
   geminiApiKey: process.env.GEMINI_API_KEY || "",
   geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
-  stripeSecretKey: process.env.STRIPE_SECRET_KEY || "",
-  stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
-  stripeEnabled: Boolean(process.env.STRIPE_SECRET_KEY),
+  sslcommerzStoreId: process.env.SSLCOMMERZ_STORE_ID || "",
+  sslcommerzStorePassword: process.env.SSLCOMMERZ_STORE_PASSWORD || "",
+  sslcommerzIsLive: bool(process.env.SSLCOMMERZ_IS_LIVE, false),
+  sslcommerzEnabled: Boolean(process.env.SSLCOMMERZ_STORE_ID && process.env.SSLCOMMERZ_STORE_PASSWORD),
 
   cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || "",
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || "",

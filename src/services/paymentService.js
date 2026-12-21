@@ -1,18 +1,37 @@
 import crypto from "node:crypto";
-import Stripe from "stripe";
 import { env } from "../config/env.js";
 import { CollectionRequest, Payment } from "../models/index.js";
 import { ApiError, notify } from "../utils/http.js";
 
-let stripeClient = null;
-if (env.stripeEnabled) {
-  stripeClient = new Stripe(env.stripeSecretKey);
+const SSLCZ_SANDBOX_INIT = "https://sandbox.sslcommerz.com/gwprocess/v4/api.php";
+const SSLCZ_LIVE_INIT = "https://securepay.sslcommerz.com/gwprocess/v4/api.php";
+const SSLCZ_SANDBOX_VALIDATION = "https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php";
+const SSLCZ_LIVE_VALIDATION = "https://securepay.sslcommerz.com/validator/api/validationserverAPI.php";
+const SSLCZ_SANDBOX_TRAN_QUERY = "https://sandbox.sslcommerz.com/validator/api/merchantTransIDvalidationAPI.php";
+const SSLCZ_LIVE_TRAN_QUERY = "https://securepay.sslcommerz.com/validator/api/merchantTransIDvalidationAPI.php";
+
+export const activeGateway = () => (env.sslcommerzEnabled ? "sslcommerz" : "demo");
+
+function sslczUrls() {
+  const live = env.sslcommerzIsLive;
+  return {
+    init: live ? SSLCZ_LIVE_INIT : SSLCZ_SANDBOX_INIT,
+    validation: live ? SSLCZ_LIVE_VALIDATION : SSLCZ_SANDBOX_VALIDATION,
+    tranQuery: live ? SSLCZ_LIVE_TRAN_QUERY : SSLCZ_SANDBOX_TRAN_QUERY,
+  };
 }
 
-export const activeGateway = () => (env.stripeEnabled ? "stripe" : "demo");
+function requireSslCommerz() {
+  if (!env.sslcommerzEnabled) throw new ApiError(503, "SSLCommerz is not configured.");
+  return sslczUrls();
+}
 
-export function getStripe() {
-  return stripeClient;
+function asMoney(value) {
+  return Math.round(Number(value) * 100) / 100;
+}
+
+function moneyString(value) {
+  return asMoney(value).toFixed(2);
 }
 
 async function cancelOtherPendingPayments(requestId, exceptTransactionId) {
@@ -30,7 +49,7 @@ async function cancelOtherPendingPayments(requestId, exceptTransactionId) {
 
 /**
  * Creates a gateway checkout session for an AWAITING_PAYMENT request.
- * Stripe is used when configured; otherwise a local demo gateway lets the
+ * SSLCommerz is used when configured; otherwise a local demo gateway lets the
  * full payment lifecycle run in development.
  */
 export async function createCheckoutSession(request, customer) {
@@ -50,44 +69,75 @@ export async function createCheckoutSession(request, customer) {
   await cancelOtherPendingPayments(request._id);
 
   const requestId = String(request._id);
-  const amount = Math.round(Number(request.finalFee) * 100) / 100;
+  const amount = asMoney(request.finalFee);
   let transactionId;
   let checkoutUrl;
   let gateway = "demo";
   let metadata = {};
 
-  if (env.stripeEnabled) {
-    gateway = "stripe";
-    let session;
+  if (env.sslcommerzEnabled) {
+    const { init } = requireSslCommerz();
+    gateway = "sslcommerz";
+    transactionId = `ECO${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    const backendBase = env.betterAuthUrl;
+    const payload = {
+      store_id: env.sslcommerzStoreId,
+      store_passwd: env.sslcommerzStorePassword,
+      total_amount: moneyString(amount),
+      currency: (env.currency || "BDT").toUpperCase(),
+      tran_id: transactionId,
+      success_url: `${backendBase}/api/payments/ssl/success`,
+      fail_url: `${backendBase}/api/payments/ssl/fail`,
+      cancel_url: `${backendBase}/api/payments/ssl/cancel`,
+      ipn_url: `${backendBase}/api/payments/ssl/ipn`,
+      emi_option: "0",
+      cus_name: (customer.name || "EcoLoop Customer").slice(0, 60),
+      cus_email: customer.email || "customer@ecoloop.local",
+      cus_add1: (request.pickup?.address || "N/A").slice(0, 70),
+      cus_city: (request.pickup?.city || "Dhaka").slice(0, 50),
+      cus_postcode: "0000",
+      cus_country: "Bangladesh",
+      cus_phone: (customer.phone || "01700000000").slice(0, 20),
+      shipping_method: "NO",
+      num_of_item: "1",
+      product_name: `Waste collection ${request.requestNumber}`.slice(0, 100),
+      product_category: "Waste Collection Service",
+      product_profile: "non-physical-goods",
+      value_a: requestId,
+      value_b: request.requestNumber,
+      value_c: String(customer.id),
+    };
+
+    let data;
     try {
-      session = await stripeClient.checkout.sessions.create({
-        mode: "payment",
-        client_reference_id: requestId,
-        customer_email: customer.email || undefined,
-        line_items: [
-          {
-            quantity: 1,
-            price_data: {
-              currency: env.currency,
-              unit_amount: Math.round(amount * 100),
-              product_data: {
-                name: `Waste collection ${request.requestNumber}`,
-                description: "Final verified collection fee calculated from actual collected weight.",
-              },
-            },
-          },
-        ],
-        success_url: `${env.frontendUrl}/dashboard/payments?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${env.frontendUrl}/dashboard/requests/${requestId}?payment=cancelled&session_id={CHECKOUT_SESSION_ID}`,
-        metadata: { requestId, requestNumber: request.requestNumber, customerId: customer.id },
+      const body = new URLSearchParams();
+      for (const [key, value] of Object.entries(payload)) body.set(key, String(value));
+      const response = await fetch(init, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
       });
+      const text = await response.text();
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`Unexpected gateway response: ${text.slice(0, 180)}`);
+      }
+      if (!response.ok || !data?.GatewayPageURL) {
+        const reason = data?.failedreason || data?.error || data?.status || `HTTP ${response.status}`;
+        throw new Error(String(reason));
+      }
     } catch (error) {
-      console.error("[payments] Stripe checkout creation failed:", error.message);
-      throw new ApiError(502, "Could not start the Stripe checkout session. Please try again.");
+      console.error("[payments] SSLCommerz session creation failed:", error.message);
+      throw new ApiError(502, "Could not start the SSLCommerz payment session. Please try again.");
     }
-    transactionId = session.id;
-    checkoutUrl = session.url;
-    metadata = { stripeSessionStatus: session.status };
+
+    checkoutUrl = data.GatewayPageURL;
+    metadata = {
+      sslSessionKey: data.sessionkey || null,
+      sslStatus: data.status || null,
+      gatewayUrl: data.GatewayPageURL,
+    };
   } else {
     transactionId = `demo_${crypto.randomBytes(12).toString("hex")}`;
     checkoutUrl = `${env.frontendUrl}/payment/demo?session_id=${transactionId}`;
@@ -99,8 +149,8 @@ export async function createCheckoutSession(request, customer) {
     customerId: request.customerId,
     transactionId,
     amount,
-    currency: env.currency,
-    method: gateway === "stripe" ? "card" : "demo",
+    currency: (env.currency || "BDT").toUpperCase(),
+    method: gateway === "sslcommerz" ? "sslcommerz" : "demo",
     gateway,
     status: "PENDING",
     metadata,
@@ -227,7 +277,8 @@ export async function finalizePayment(transactionId, info = {}) {
     link: `/dashboard/requests/${request._id}`,
   });
 
-  const admins = await import("../models/index.js").then((m) => m.User.find({ role: "admin", isActive: { $ne: false } }).select("_id").lean());
+  const { User } = await import("../models/index.js");
+  const admins = await User.find({ role: "admin", isActive: { $ne: false } }).select("_id").lean();
   for (const admin of admins) {
     await notify(String(admin._id), {
       title: "Payment received",
@@ -264,10 +315,37 @@ export async function markPaymentCancelledOrFailed(transactionId, reason = "Paym
   return payment;
 }
 
+function pickSslRecord(payload) {
+  if (!payload) return null;
+  if (Array.isArray(payload)) {
+    return payload.find((item) => ["VALID", "VALIDATED"].includes(String(item?.status || "").toUpperCase())) || payload[0] || null;
+  }
+  if (Array.isArray(payload?.element)) return pickSslRecord(payload.element);
+  if (payload?.status || payload?.val_id || payload?.tran_id) return payload;
+  return null;
+}
+
+async function fetchSslCommerzValidation(transactionId) {
+  const { tranQuery } = requireSslCommerz();
+  const url = `${tranQuery}?tran_id=${encodeURIComponent(transactionId)}&store_id=${encodeURIComponent(env.sslcommerzStoreId)}&store_passwd=${encodeURIComponent(env.sslcommerzStorePassword)}&format=json&v=1`;
+  const response = await fetch(url);
+  const text = await response.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new ApiError(502, "Could not verify the payment with SSLCommerz.");
+  }
+  if (!response.ok) {
+    throw new ApiError(502, "Could not verify the payment with SSLCommerz.");
+  }
+  return pickSslRecord(data);
+}
+
 /**
- * Server-side verification for Stripe Checkout. The browser redirect is never
- * trusted: the session is retrieved directly from Stripe and amount, request
- * ownership and paid status are checked before finalizing.
+ * Server-side verification for SSLCommerz. The browser redirect is never
+ * trusted: the transaction is verified directly with SSLCommerz and amount,
+ * request ownership and paid status are checked before finalizing.
  */
 export async function verifyPaymentSession(sessionId) {
   const payment = await Payment.findOne({ transactionId: sessionId });
@@ -278,69 +356,91 @@ export async function verifyPaymentSession(sessionId) {
     return { payment, request, status: payment.status, gateway: "demo" };
   }
 
-  classifyStripeFailure(sessionId);
+  requireSslCommerz();
 
-  let session;
+  let record;
   try {
-    session = await stripeClient.checkout.sessions.retrieve(sessionId);
+    record = await fetchSslCommerzValidation(sessionId);
   } catch (error) {
-    console.error("[payments] Stripe verification error:", error.message);
-    throw new ApiError(502, "Could not verify the payment with Stripe.");
+    if (error instanceof ApiError) throw error;
+    console.error("[payments] SSLCommerz verification error:", error.message);
+    throw new ApiError(502, "Could not verify the payment with SSLCommerz.");
   }
 
-  if (session.metadata?.requestId !== String(payment.requestId)) {
-    throw new ApiError(400, "Payment session does not match this collection request.");
-  }
-  const expectedAmount = Math.round(Number(payment.amount) * 100);
-  if (session.amount_total !== expectedAmount || String(session.currency).toLowerCase() !== String(payment.currency).toLowerCase()) {
-    throw new ApiError(400, "Payment amount mismatch. Verification aborted.");
+  if (!record) {
+    const request = await CollectionRequest.findById(payment.requestId);
+    return { payment, request, status: payment.status, gateway: "sslcommerz" };
   }
 
-  if (session.payment_status === "paid") {
+  const recordTranId = String(record.tran_id || record.tranID || "");
+  if (recordTranId && recordTranId !== String(payment.transactionId)) {
+    throw new ApiError(400, "Payment transaction does not match this collection request.");
+  }
+
+  const expectedAmount = asMoney(payment.amount);
+  const paidAmount = asMoney(record.amount ?? record.currency_amount ?? payment.amount);
+  const recordCurrency = String(record.currency || payment.currency || "").toUpperCase();
+  const expectedCurrency = String(payment.currency || env.currency || "BDT").toUpperCase();
+  if (Math.abs(paidAmount - expectedAmount) > 0.01 || (recordCurrency && recordCurrency !== expectedCurrency)) {
+    throw new ApiError(400, "Payment amount or currency mismatch. Verification aborted.");
+  }
+
+  const status = String(record.status || "").toUpperCase();
+  if (["VALID", "VALIDATED"].includes(status)) {
     return finalizePayment(sessionId, {
-      method: session.payment_method_types?.[0] || "card",
+      method: record.card_type ? String(record.card_type).toLowerCase() : "sslcommerz",
       metadata: {
-        stripePaymentStatus: session.payment_status,
-        stripeSessionStatus: session.status,
-        stripePaymentIntent: session.payment_intent || null,
+        sslcommerzStatus: status,
+        sslcommerzValId: record.val_id || null,
+        sslcommerzBankTranId: record.bank_tran_id || null,
+        sslcommerzCardType: record.card_type || null,
+        sslcommerzTranDate: record.tran_date || null,
+        sslcommerzRiskLevel: record.risk_level || null,
       },
     });
   }
 
-  if (session.status === "expired") {
-    await markPaymentCancelledOrFailed(sessionId, "Stripe Checkout session expired.", "FAILED");
+  if (["FAILED", "CANCELLED"].includes(status)) {
+    await markPaymentCancelledOrFailed(sessionId, `SSLCommerz reported ${status.toLowerCase()}.`, status === "CANCELLED" ? "CANCELLED" : "FAILED");
   }
 
   const request = await CollectionRequest.findById(payment.requestId);
-  return { payment: await Payment.findOne({ transactionId: sessionId }), request, status: session.payment_status, gateway: "stripe" };
+  return { payment: await Payment.findOne({ transactionId: sessionId }), request, status, gateway: "sslcommerz" };
 }
 
-function classifyStripeFailure(sessionId) {
-  if (!stripeClient) throw new ApiError(503, "Stripe is not configured.");
-}
+export async function handleSslCommerzCallback(payload = {}, source = "callback") {
+  const tranId = String(payload.tran_id || payload.tranID || "");
+  if (!tranId) return { handled: false, reason: "missing_tran_id" };
 
-export async function handleStripeWebhookEvent(event) {
-  const session = event.data?.object;
-  if (!session?.id) return { handled: false };
+  const payment = await Payment.findOne({ transactionId: tranId });
+  if (!payment || payment.gateway !== "sslcommerz") return { handled: false, reason: "not_found" };
 
-  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
-    const payment = await Payment.findOne({ transactionId: session.id });
-    if (!payment || payment.gateway !== "stripe") return { handled: false };
-    if (session.payment_status === "paid") {
-      if (session.metadata?.requestId !== String(payment.requestId)) return { handled: false };
-      await finalizePayment(session.id, {
-        method: session.payment_method_types?.[0] || "card",
-        metadata: { stripeEvent: event.type, stripePaymentIntent: session.payment_intent || null },
-      });
-      return { handled: true };
-    }
-    return { handled: false };
+  const status = String(payload.status || "").toUpperCase();
+  const meta = {
+    sslcommerzCallbackStatus: status || null,
+    sslcommerzValId: payload.val_id || null,
+    sslcommerzBankTranId: payload.bank_tran_id || null,
+    sslcommerzCallbackSource: source,
+  };
+
+  if (["VALID", "VALIDATED"].includes(status)) {
+    const result = await verifyPaymentSession(tranId);
+    return { handled: true, status: result.status, tranId, result };
   }
 
-  if (event.type === "checkout.session.async_payment_failed" || event.type === "checkout.session.expired") {
-    await markPaymentCancelledOrFailed(session.id, `Stripe reported ${event.type}.`, "FAILED").catch(() => {});
-    return { handled: true };
+  if (["FAILED"].includes(status)) {
+    await markPaymentCancelledOrFailed(tranId, `SSLCommerz reported failed payment (${source}).`, "FAILED");
+    await Payment.updateOne({ transactionId: tranId, status: { $ne: "PAID" } }, { $set: { metadata: { ...(payment.metadata || {}), ...meta } } });
+    return { handled: true, status: "FAILED", tranId };
   }
 
-  return { handled: false };
+  if (["CANCELLED"].includes(status)) {
+    await markPaymentCancelledOrFailed(tranId, `SSLCommerz payment cancelled (${source}).`, "CANCELLED");
+    await Payment.updateOne({ transactionId: tranId, status: { $ne: "PAID" } }, { $set: { metadata: { ...(payment.metadata || {}), ...meta } } });
+    return { handled: true, status: "CANCELLED", tranId };
+  }
+
+  // For pending/unattempted callbacks, just keep a record and let verify decide.
+  await Payment.updateOne({ transactionId: tranId }, { $set: { metadata: { ...(payment.metadata || {}), ...meta } } });
+  return { handled: true, status: status || "PENDING", tranId };
 }

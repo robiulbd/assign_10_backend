@@ -22,8 +22,7 @@
     "mongodb-memory-server": "^12.1.0",
     "mongoose": "^9.13.6",
     "morgan": "^1.10.0",
-    "multer": "^2.0.2",
-    "stripe": "^23.4.0"
+    "multer": "^2.0.2"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

@@ -4,10 +4,11 @@ import { CollectionRequest, Payment } from "../models/index.js";
 import {
   createCheckoutSession,
   finalizePayment,
-  getStripe,
+  handleSslCommerzCallback,
   markPaymentCancelledOrFailed,
   verifyPaymentSession,
 } from "../services/paymentService.js";
+import { env } from "../config/env.js";
 import { ApiError, asyncHandler, isValidObjectId, toPlain } from "../utils/http.js";
 
 const router = Router();
@@ -21,6 +22,14 @@ async function findOwnedPayment(req) {
   return payment;
 }
 
+function frontendRedirect(pathname, params = {}) {
+  const url = new URL(pathname, env.frontendUrl);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
+  }
+  return url.toString();
+}
+
 router.post(
   "/checkout/:requestId",
   requireCustomer,
@@ -30,7 +39,7 @@ router.post(
     if (!request) throw new ApiError(404, "Collection request not found.");
     const { payment, checkoutUrl, gateway } = await createCheckoutSession(request, req.user);
     res.status(201).json({
-      message: gateway === "stripe" ? "Stripe Checkout session created." : "Demo payment session created.",
+      message: gateway === "sslcommerz" ? "SSLCommerz payment session created." : "Demo payment session created.",
       payment: toPlain(payment),
       checkoutUrl,
       gateway,
@@ -59,7 +68,7 @@ router.get(
   })
 );
 
-// Called when Stripe redirects the customer back after cancelling checkout.
+// Called when the customer returns from the gateway after cancelling checkout.
 router.post(
   "/cancel/:sessionId",
   requireAuth,
@@ -67,8 +76,8 @@ router.post(
     const owned = await findOwnedPayment(req);
     if (owned.status === "PAID") throw new ApiError(409, "This payment has already been completed.");
 
-    if (owned.gateway === "stripe") {
-      // Re-check with Stripe first so a successful payment is never cancelled by a stale redirect.
+    if (owned.gateway === "sslcommerz") {
+      // Re-check with SSLCommerz first so a successful payment is never cancelled by a stale redirect.
       const verified = await verifyPaymentSession(req.params.sessionId);
       if (verified.status === "PAID") {
         return res.json({
@@ -77,10 +86,6 @@ router.post(
           payment: toPlain(verified.payment),
         });
       }
-      const stripe = getStripe();
-      if (stripe && verified.payment?.status === "PENDING") {
-        await stripe.checkout.sessions.expire(req.params.sessionId).catch(() => {});
-      }
     }
 
     const payment = await markPaymentCancelledOrFailed(req.params.sessionId, "Checkout cancelled by customer.", "CANCELLED");
@@ -88,7 +93,7 @@ router.post(
   })
 );
 
-// Local demo gateway only: simulates a successful verified payment when Stripe keys are absent.
+// Local demo gateway only: simulates a successful verified payment when SSLCommerz keys are absent.
 router.post(
   "/demo/complete/:sessionId",
   requireCustomer,
@@ -121,6 +126,69 @@ router.post(
       requestStatus: result.request?.status || "",
       paymentStatus: result.request?.paymentStatus || "",
     });
+  })
+);
+
+async function handleGatewayRedirect(req, res, kind) {
+  const payload = { ...(req.query || {}), ...(req.body || {}) };
+  const tranId = String(payload.tran_id || payload.tranID || "");
+  let requestId = String(payload.value_a || "");
+
+  try {
+    if (tranId) {
+      const result = await handleSslCommerzCallback(payload, kind);
+      if (!requestId) {
+        const payment = await Payment.findOne({ transactionId: tranId }).select("requestId").lean();
+        if (payment?.requestId) requestId = String(payment.requestId);
+      }
+      // If gateway says success but verify found it not valid, we still send to payments page where verification will show status.
+      void result;
+    }
+  } catch (error) {
+    console.error(`[payments] SSLCommerz ${kind} callback error:`, error.message);
+  }
+
+  if (kind === "success") {
+    return res.redirect(frontendRedirect("/dashboard/payments", { session_id: tranId }));
+  }
+  if (kind === "fail") {
+    if (tranId) await markPaymentCancelledOrFailed(tranId, "SSLCommerz reported the payment failed.", "FAILED").catch(() => {});
+    return res.redirect(frontendRedirect(requestId ? `/dashboard/requests/${requestId}` : "/dashboard/payments", { payment: "failed", session_id: tranId }));
+  }
+  // cancel
+  if (tranId) {
+    try {
+      const verified = await verifyPaymentSession(tranId);
+      if (verified.status !== "PAID") {
+        await markPaymentCancelledOrFailed(tranId, "Checkout cancelled by customer.", "CANCELLED");
+      }
+    } catch {
+      await markPaymentCancelledOrFailed(tranId, "Checkout cancelled by customer.", "CANCELLED").catch(() => {});
+    }
+  }
+  return res.redirect(frontendRedirect(requestId ? `/dashboard/requests/${requestId}` : "/dashboard/payments", { payment: "cancelled", session_id: tranId }));
+}
+
+// SSLCommerz browser callbacks (no auth - SSLCommerz posts here). Verification is server-side.
+router.post("/ssl/success", asyncHandler((req, res) => handleGatewayRedirect(req, res, "success")));
+router.post("/ssl/fail", asyncHandler((req, res) => handleGatewayRedirect(req, res, "fail")));
+router.post("/ssl/cancel", asyncHandler((req, res) => handleGatewayRedirect(req, res, "cancel")));
+router.get("/ssl/success", asyncHandler((req, res) => handleGatewayRedirect(req, res, "success")));
+router.get("/ssl/fail", asyncHandler((req, res) => handleGatewayRedirect(req, res, "fail")));
+router.get("/ssl/cancel", asyncHandler((req, res) => handleGatewayRedirect(req, res, "cancel")));
+
+// SSLCommerz IPN (server-to-server). Respond 200 quickly after verification attempt.
+router.post(
+  "/ssl/ipn",
+  asyncHandler(async (req, res) => {
+    const payload = { ...(req.query || {}), ...(req.body || {}) };
+    const tranId = String(payload.tran_id || payload.tranID || "");
+    if (!tranId) return res.status(400).json({ error: "Missing tran_id." });
+    const result = await handleSslCommerzCallback(payload, "ipn").catch((error) => {
+      console.error("[payments] SSLCommerz IPN error:", error.message);
+      return { handled: false, error: error.message };
+    });
+    return res.json({ received: true, ...result });
   })
 );
 

@@ -18,7 +18,7 @@ import paymentRoutes from "./routes/payments.js";
 import publicRoutes from "./routes/public.js";
 import uploadRoutes from "./routes/uploads.js";
 import { ensureAdminAccount, seedDatabase } from "./seed/seed.js";
-import { getStripe, handleStripeWebhookEvent } from "./services/paymentService.js";
+import { activeGateway } from "./services/paymentService.js";
 import { uploadsDir } from "./services/uploadService.js";
 import { ApiError } from "./utils/http.js";
 
@@ -53,30 +53,6 @@ async function createApp(auth, db) {
     })
   );
   if (!env.isProduction) app.use(morgan("dev"));
-
-  // Stripe needs the raw request body to verify the webhook signature, so it is
-  // registered before express.json(). Other payment routes are mounted below.
-  app.post("/api/payments/webhook", express.raw({ type: "application/json" }), async (req, res) => {
-    try {
-      const stripe = getStripe();
-      if (!stripe || !env.stripeWebhookSecret) {
-        return res.status(503).json({ error: "Stripe webhook is not configured." });
-      }
-      const signature = req.headers["stripe-signature"];
-      let event;
-      try {
-        event = stripe.webhooks.constructEvent(req.body, signature, env.stripeWebhookSecret);
-      } catch (error) {
-        console.warn("[stripe] Invalid webhook signature:", error.message);
-        return res.status(400).json({ error: "Invalid webhook signature." });
-      }
-      await handleStripeWebhookEvent(event);
-      return res.json({ received: true });
-    } catch (error) {
-      console.error("[stripe] Webhook processing error:", error.message);
-      return res.status(500).json({ error: "Webhook processing failed." });
-    }
-  });
 
   // Better Auth handles every /api/auth/* endpoint (email/password, Google OAuth,
   // sessions, JWT /token and JWKS /jwks). It must run before express.json().
@@ -176,7 +152,7 @@ async function start() {
   const server = app.listen(env.port, () => {
     console.log(`[server] EcoLoop API listening on ${env.betterAuthUrl}`);
     console.log(`[server] Frontend origin: ${env.frontendUrl}`);
-    console.log(`[server] Payment gateway: ${env.stripeEnabled ? "Stripe" : "local demo gateway (set STRIPE_SECRET_KEY for Stripe)"}`);
+    console.log(`[server] Payment gateway: ${env.sslcommerzEnabled ? `SSLCommerz (${env.sslcommerzIsLive ? "live" : "sandbox"})` : "local demo gateway (set SSLCOMMERZ_STORE_ID/SSLCOMMERZ_STORE_PASSWORD for SSLCommerz)"}`);
     console.log(`[server] AI assistant: ${env.geminiApiKey ? `Gemini (${env.geminiModel})` : "offline demo responder (set GEMINI_API_KEY for Gemini)"}`);
     console.log(`[server] Image uploads: ${env.cloudinaryEnabled ? "Cloudinary" : "local /uploads storage"}`);
   });
