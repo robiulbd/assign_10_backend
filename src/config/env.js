@@ -7,7 +7,7 @@ const bool = (value, fallback = false) => {
   return ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
 };
 
-const port = Number(process.env.PORT || 5000);
+const port = Number(process.env.PORT || 5001);
 const nodeEnv = process.env.NODE_ENV || "development";
 const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
 const betterAuthUrl = (process.env.BETTER_AUTH_URL || `http://localhost:${port}`).replace(/\/$/, "");

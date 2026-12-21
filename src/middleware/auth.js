@@ -9,7 +9,7 @@ function getJwks() {
   if (!jwks) {
     jwks = createRemoteJWKSet(new URL(`${env.betterAuthUrl}/api/auth/jwks`), {
       timeoutDuration: 8000,
-      cooldownDuration: 5000,
+      cooldownDuration: 5001,
     });
   }
   return jwks;
