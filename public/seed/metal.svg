@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#94a3b8"/></linearGradient>
+    <linearGradient id="m" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f8fafc"/><stop offset=".45" stop-color="#cbd5e1"/><stop offset=".7" stop-color="#f1f5f9"/><stop offset="1" stop-color="#94a3b8"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fef9c3"/><stop offset=".5" stop-color="#fde047"/><stop offset="1" stop-color="#ca8a04"/></linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#g)"/>
+  <circle cx="540" cy="80" r="135" fill="#fff" opacity=".1"/><circle cx="60" cy="430" r="170" fill="#0f172a" opacity=".32"/>
+  <path d="M0 398 C160 345 300 432 460 378 C540 350 600 382 640 362 V480 H0Z" fill="#0f172a" opacity=".3"/>
+  <g transform="translate(180 120) rotate(-8 90 120)">
+    <ellipse cx="90" cy="30" rx="70" ry="24" fill="#e2e8f0"/><ellipse cx="90" cy="30" rx="52" ry="15" fill="#64748b"/>
+    <path d="M20 30v170c0 16 31 30 70 30s70-14 70-30V30c0 16-31 28-70 28S20 46 20 30z" fill="url(#m)"/>
+    <path d="M20 96c0 16 31 29 70 29s70-13 70-29M20 142c0 16 31 29 70 29s70-13 70-29" stroke="#64748b" stroke-width="4" fill="none" opacity=".45"/>
+    <rect x="46" y="106" width="88" height="34" rx="6" fill="#334155" opacity=".8"/>
+  </g>
+  <g transform="translate(360 155) rotate(11 70 100)">
+    <ellipse cx="70" cy="26" rx="58" ry="20" fill="#fef08a"/><ellipse cx="70" cy="26" rx="42" ry="12" fill="#a16207"/>
+    <path d="M12 26v140c0 14 26 24 58 24s58-10 58-24V26c0 14-26 24-58 24S12 40 12 26z" fill="url(#gold)"/>
+    <path d="M12 82c0 14 26 24 58 24s58-10 58-24M12 122c0 14 26 24 58 24s58-10 58-24" stroke="#a16207" stroke-width="4" fill="none" opacity=".45"/>
+  </g>
+  <g transform="translate(92 290) rotate(-20)"><rect width="112" height="24" rx="12" fill="url(#m)"/><circle cx="112" cy="12" r="20" fill="url(#m)"/><circle cx="112" cy="12" r="8" fill="#475569"/></g>
+  <g fill="#e2e8f0" opacity=".75"><path d="M526 150l7 18 18 7-18 7-7 18-7-18-18-7 18-7z"/><circle cx="120" cy="122" r="6"/></g>
+  <text x="40" y="60" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="700" fill="#f8fafc" letter-spacing="3">METAL</text>
+</svg>

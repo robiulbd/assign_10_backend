@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0369a1"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
+    <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e0f2fe" stop-opacity=".95"/><stop offset=".5" stop-color="#bae6fd" stop-opacity=".65"/><stop offset="1" stop-color="#7dd3fc" stop-opacity=".85"/></linearGradient>
+    <linearGradient id="am" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fef3c7" stop-opacity=".95"/><stop offset="1" stop-color="#fbbf24" stop-opacity=".75"/></linearGradient>
+    <linearGradient id="gr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d1fae5" stop-opacity=".95"/><stop offset="1" stop-color="#34d399" stop-opacity=".75"/></linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#g)"/>
+  <circle cx="545" cy="75" r="130" fill="#fff" opacity=".1"/><circle cx="60" cy="430" r="170" fill="#082f49" opacity=".28"/>
+  <path d="M0 395 C160 340 300 430 460 375 C540 348 600 380 640 360 V480 H0Z" fill="#082f49" opacity=".25"/>
+  <g transform="translate(185 105)">
+    <rect x="52" y="0" width="48" height="34" rx="6" fill="#bae6fd"/><path d="M46 34h60c10 0 18 8 18 20l10 148c3 24-14 42-38 42H56c-24 0-41-18-38-42l10-148c0-12 8-20 18-20z" fill="url(#gr)"/>
+    <rect x="30" y="102" width="92" height="60" rx="8" fill="#065f46" opacity=".65"/><path d="M52 132h46" stroke="#ecfdf5" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(345 120)">
+    <rect x="42" y="0" width="44" height="30" rx="6" fill="#7dd3fc"/><path d="M34 30h60c10 0 18 8 18 22l8 130c2 24-14 40-38 40H46c-24 0-40-16-38-40l8-130c0-14 8-22 18-22z" fill="url(#gl)"/>
+    <rect x="20" y="98" width="88" height="56" rx="8" fill="#075985" opacity=".6"/><path d="M40 126h48" stroke="#e0f2fe" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(480 200) rotate(14)">
+    <rect x="28" y="0" width="40" height="26" rx="5" fill="#fde68a"/><path d="M22 26h52c8 0 14 6 14 16v92c0 16-10 26-26 26H34c-16 0-26-10-26-26V42c0-10 6-16 14-16z" fill="url(#am)"/>
+  </g>
+  <g fill="#e0f2fe" opacity=".7"><path d="M95 135l9 24 24 9-24 9-9 24-9-24-24-9 24-9z"/><circle cx="558" cy="120" r="7"/><circle cx="140" cy="310" r="5"/></g>
+  <text x="40" y="60" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="700" fill="#e0f2fe" letter-spacing="3">GLASS</text>
+</svg>

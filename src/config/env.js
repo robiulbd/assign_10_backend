@@ -1,0 +1,60 @@
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const bool = (value, fallback = false) => {
+  if (value === undefined || value === "") return fallback;
+  return ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
+};
+
+const port = Number(process.env.PORT || 5000);
+const nodeEnv = process.env.NODE_ENV || "development";
+const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
+const betterAuthUrl = (process.env.BETTER_AUTH_URL || `http://localhost:${port}`).replace(/\/$/, "");
+const mongoUri = process.env.MONGODB_URI || "";
+
+export const env = {
+  nodeEnv,
+  isProduction: nodeEnv === "production",
+  port,
+  frontendUrl,
+  betterAuthUrl,
+  betterAuthSecret: process.env.BETTER_AUTH_SECRET || "ecoloop-dev-secret-change-me-please-32chars",
+  mongoUri,
+  mongoDbName: process.env.MONGODB_DB_NAME || "ecoloop",
+  useMemoryDb: bool(process.env.USE_MEMORY_DB, !mongoUri && nodeEnv !== "production"),
+  autoSeed: bool(process.env.AUTO_SEED, true),
+  crossSiteCookies: bool(process.env.COOKIE_CROSS_SITE, nodeEnv === "production"),
+
+  googleClientId: process.env.GOOGLE_CLIENT_ID || "",
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+  googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+
+  adminName: process.env.ADMIN_NAME || "EcoLoop Admin",
+  adminEmail: (process.env.ADMIN_EMAIL || "admin@ecoloop.local").toLowerCase(),
+  adminPassword: process.env.ADMIN_PASSWORD || "Admin@12345",
+  adminPhone: process.env.ADMIN_PHONE || "+1 555 0100",
+  setupSecret: process.env.SETUP_SECRET || "",
+
+  geminiApiKey: process.env.GEMINI_API_KEY || "",
+  geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY || "",
+  stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
+  stripeEnabled: Boolean(process.env.STRIPE_SECRET_KEY),
+
+  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || "",
+  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || "",
+  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || "",
+  cloudinaryEnabled: Boolean(
+    process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET
+  ),
+
+  currency: process.env.CURRENCY || "usd",
+  currencySymbol: process.env.CURRENCY_SYMBOL || "$",
+};
+
+export const demoCredentials = {
+  admin: { email: env.adminEmail, password: env.adminPassword },
+  operator: { email: "operator@ecoloop.local", password: "Operator@12345" },
+  customer: { email: "customer@ecoloop.local", password: "Customer@12345" },
+};

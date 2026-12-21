@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#6366f1"/></linearGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0e7ff"/><stop offset="1" stop-color="#818cf8"/></linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#g)"/>
+  <circle cx="545" cy="80" r="140" fill="#fff" opacity=".08"/><circle cx="60" cy="430" r="170" fill="#0f0a2e" opacity=".35"/>
+  <g stroke="#a5b4fc" stroke-width="2.5" opacity=".5" fill="none"><path d="M0 120h115l25 25M640 350H520l-30-30M120 480V390l28-28M420 0v70l32 32"/></g>
+  <g fill="#a5b4fc" opacity=".6"><circle cx="115" cy="120" r="6"/><circle cx="520" cy="350" r="6"/><circle cx="120" cy="390" r="6"/><circle cx="452" cy="70" r="6"/></g>
+  <g transform="translate(225 95)">
+    <rect x="0" y="0" width="170" height="280" rx="28" fill="#0f172a" stroke="#c7d2fe" stroke-width="5"/>
+    <rect x="14" y="18" width="142" height="236" rx="18" fill="url(#s)"/>
+    <rect x="62" y="8" width="46" height="7" rx="3.5" fill="#312e81"/>
+    <circle cx="85" cy="268" r="8" fill="#c7d2fe"/>
+    <path d="M52 100h66M52 135h46M52 170h58" stroke="#4338ca" stroke-width="8" stroke-linecap="round" opacity=".75"/>
+    <path d="M105 190l-18 30h22l-16 32 40-42h-24l14-20z" fill="#fbbf24"/>
+  </g>
+  <g transform="translate(420 180) rotate(14)">
+    <rect width="90" height="52" rx="10" fill="#c7d2fe"/><rect x="62" y="10" width="36" height="32" rx="6" fill="#e0e7ff"/><rect x="72" y="18" width="8" height="16" rx="3" fill="#818cf8"/><rect x="86" y="18" width="8" height="16" rx="3" fill="#818cf8"/>
+  </g>
+  <g transform="translate(112 190) rotate(-14)">
+    <rect x="24" y="0" width="36" height="22" rx="5" fill="#e0e7ff"/><rect x="12" y="22" width="60" height="110" rx="12" fill="#c7d2fe"/><path d="M28 52h28M28 70h28M28 88h20" stroke="#4338ca" stroke-width="6" stroke-linecap="round" opacity=".65"/>
+  </g>
+  <g fill="#e0e7ff" opacity=".8"><circle cx="560" cy="142" r="5"/><circle cx="80" cy="105" r="4"/></g>
+  <text x="40" y="60" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="700" fill="#eef2ff" letter-spacing="3">E-WASTE</text>
+</svg>

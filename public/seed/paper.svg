@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b45309"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+    <linearGradient id="box" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fef3c7"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#g)"/>
+  <circle cx="540" cy="80" r="140" fill="#fff" opacity=".1"/><circle cx="60" cy="430" r="170" fill="#451a03" opacity=".22"/>
+  <path d="M0 400 C160 350 300 430 460 380 C540 355 600 380 640 365 V480 H0Z" fill="#451a03" opacity=".22"/>
+  <g transform="translate(150 175)">
+    <path d="M45 95L200 35l95 60v170l-155 55-95-60z" fill="url(#box)"/>
+    <path d="M45 95l95 60v165l-95-60z" fill="#fde68a"/><path d="M140 155l155-60v165l-155 60z" fill="#d97706" opacity=".88"/>
+    <path d="M140 155l-49-30 154-58 50 28z" fill="#fff7ed"/>
+    <path d="M140 155v55M178 240v50" stroke="#fff7ed" stroke-width="10" opacity=".75"/>
+    <path d="M92 200l48 28M110 245l48 28" stroke="#92400e" stroke-width="5" opacity=".35" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(395 130) rotate(10)">
+    <rect width="130" height="160" rx="10" fill="#fffbeb" opacity=".95"/>
+    <path d="M92 0h38v38z" fill="#fcd34d"/>
+    <rect x="20" y="58" width="86" height="9" rx="4" fill="#f59e0b"/><rect x="20" y="80" width="68" height="9" rx="4" fill="#fbbf24"/><rect x="20" y="102" width="78" height="9" rx="4" fill="#fcd34d"/>
+  </g>
+  <path d="M82 115c28-18 58-14 78 8-22 18-50 18-78-8z" fill="#fde68a" opacity=".85"/><path d="M82 115c26 2 48 8 68 20" stroke="#92400e" stroke-width="4" fill="none" opacity=".5"/>
+  <text x="40" y="60" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="700" fill="#fffbeb" letter-spacing="3">PAPER &amp; CARDBOARD</text>
+</svg>
