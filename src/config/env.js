@@ -24,10 +24,15 @@ const parseOrigins = (value) =>
 const allowedOrigins = [
   ...new Set([
     ...parseOrigins(frontendUrl),
+    ...parseOrigins(process.env.CORS_ORIGINS || ""),
     betterAuthUrl,
     ...(!isProduction ? ["http://localhost:3000", "http://127.0.0.1:3000"] : []),
   ]),
 ];
+
+if (isProduction && frontendUrl.includes("localhost")) {
+  console.warn("[cors] WARNING: FRONTEND_URL is localhost in production. Set FRONTEND_URL to your production frontend origin (e.g. https://assign-10-frontend.vercel.app) or add it via CORS_ORIGINS, or cross-origin requests will be blocked.");
+}
 
 export const env = {
   nodeEnv,
