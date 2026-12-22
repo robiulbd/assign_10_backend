@@ -377,16 +377,34 @@ export async function verifyPaymentSession(sessionId) {
     throw new ApiError(400, "Payment transaction does not match this collection request.");
   }
 
-  const expectedAmount = asMoney(payment.amount);
-  const paidAmount = asMoney(record.amount ?? record.currency_amount ?? payment.amount);
-  const recordCurrency = String(record.currency || payment.currency || "").toUpperCase();
-  const expectedCurrency = String(payment.currency || env.currency || "BDT").toUpperCase();
-  if (Math.abs(paidAmount - expectedAmount) > 0.01 || (recordCurrency && recordCurrency !== expectedCurrency)) {
-    throw new ApiError(400, "Payment amount or currency mismatch. Verification aborted.");
+  const status = String(record.status || "").toUpperCase();
+  if (["FAILED", "CANCELLED"].includes(status)) {
+    await markPaymentCancelledOrFailed(sessionId, `SSLCommerz reported ${status.toLowerCase()}.`, status === "CANCELLED" ? "CANCELLED" : "FAILED");
+    const request = await CollectionRequest.findById(payment.requestId);
+    return { payment: await Payment.findOne({ transactionId: sessionId }), request, status, gateway: "sslcommerz" };
   }
 
-  const status = String(record.status || "").toUpperCase();
   if (["VALID", "VALIDATED"].includes(status)) {
+    const expectedAmount = asMoney(payment.amount);
+    const expectedCurrency = String(payment.currency || env.currency || "BDT").toUpperCase();
+    const recordCurrencyType = String(record.currency_type || "").toUpperCase();
+    const recordCurrency = String(record.currency || "").toUpperCase();
+    // For non-BDT payments (e.g. USD in sandbox/live), SSLCommerz converts `amount` to BDT
+    // and keeps the original currency/amount in `currency_type` and `currency_amount`.
+    const matchedCurrency = recordCurrencyType || recordCurrency || expectedCurrency;
+    const paidAmount =
+      recordCurrencyType && recordCurrencyType !== "BDT" && record.currency_amount !== undefined && record.currency_amount !== ""
+        ? asMoney(record.currency_amount)
+        : recordCurrency === expectedCurrency && record.amount !== undefined && record.amount !== ""
+          ? asMoney(record.amount)
+          : record.currency_amount !== undefined && record.currency_amount !== ""
+            ? asMoney(record.currency_amount)
+            : asMoney(record.amount ?? payment.amount);
+
+    if (Math.abs(paidAmount - expectedAmount) > 0.01 || (matchedCurrency && matchedCurrency !== expectedCurrency)) {
+      throw new ApiError(400, "Payment amount or currency mismatch. Verification aborted.");
+    }
+
     return finalizePayment(sessionId, {
       method: record.card_type ? String(record.card_type).toLowerCase() : "sslcommerz",
       metadata: {
@@ -396,12 +414,13 @@ export async function verifyPaymentSession(sessionId) {
         sslcommerzCardType: record.card_type || null,
         sslcommerzTranDate: record.tran_date || null,
         sslcommerzRiskLevel: record.risk_level || null,
+        sslcommerzCurrencyType: recordCurrencyType || null,
+        sslcommerzCurrencyAmount: record.currency_amount ?? null,
+        sslcommerzCurrencyRate: record.currency_rate ?? null,
+        sslcommerzSettledAmount: record.amount ?? null,
+        sslcommerzSettledCurrency: recordCurrency || null,
       },
     });
-  }
-
-  if (["FAILED", "CANCELLED"].includes(status)) {
-    await markPaymentCancelledOrFailed(sessionId, `SSLCommerz reported ${status.toLowerCase()}.`, status === "CANCELLED" ? "CANCELLED" : "FAILED");
   }
 
   const request = await CollectionRequest.findById(payment.requestId);

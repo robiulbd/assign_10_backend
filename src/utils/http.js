@@ -121,6 +121,12 @@ export async function notifyAdmins(payload) {
 export function buildSort(sort, allowed = {}) {
   if (!sort) return { createdAt: -1 };
   const [key, dir] = String(sort).split(":");
-  const order = dir === "asc" ? 1 : -1;
-  return allowed[key] ? { [allowed[key]]: order } : { createdAt: -1 };
+  const entry = allowed[key];
+  if (!entry) return { createdAt: -1 };
+  if (typeof entry === "string") {
+    const order = dir === "asc" ? 1 : -1;
+    return { [entry]: order };
+  }
+  const order = dir === "asc" ? 1 : dir === "desc" ? -1 : entry.order ?? -1;
+  return { [entry.field]: order };
 }

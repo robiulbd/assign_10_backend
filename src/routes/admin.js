@@ -126,11 +126,11 @@ router.get(
     if (active === "true" || active === "false") filter.active = active === "true";
 
     const sort = buildSort(req.query.sort, {
-      newest: "createdAt",
-      oldest: "createdAt",
-      name: "name",
-      priceAsc: "pricePerKg",
-      priceDesc: "pricePerKg",
+      newest: { field: "createdAt", order: -1 },
+      oldest: { field: "createdAt", order: 1 },
+      name: { field: "name", order: 1 },
+      priceAsc: { field: "pricePerKg", order: 1 },
+      priceDesc: { field: "pricePerKg", order: -1 },
     });
 
     const [categories, total] = await Promise.all([
@@ -253,7 +253,10 @@ router.get(
     const active = pickString(req.query.active).toLowerCase();
     if (active === "true" || active === "false") filter.isActive = active === "true";
 
-    const sort = buildSort(req.query.sort, { newest: "createdAt", name: "name" });
+    const sort = buildSort(req.query.sort, {
+      newest: { field: "createdAt", order: -1 },
+      name: { field: "name", order: 1 },
+    });
     const [operators, total] = await Promise.all([
       User.find(filter).sort(sort).skip(skip).limit(limit).lean(),
       User.countDocuments(filter),
@@ -610,11 +613,11 @@ router.get(
     if (operatorId) filter.assignedOperatorId = operatorId;
 
     const sort = buildSort(req.query.sort, {
-      newest: "createdAt",
-      oldest: "createdAt",
-      pickup: "pickup.preferredDate",
-      amount: "estimatedFee",
-      status: "status",
+      newest: { field: "createdAt", order: -1 },
+      oldest: { field: "createdAt", order: 1 },
+      pickup: { field: "pickup.preferredDate", order: -1 },
+      amount: { field: "estimatedFee", order: -1 },
+      status: { field: "status", order: 1 },
     });
 
     const [requests, total] = await Promise.all([
@@ -623,7 +626,7 @@ router.get(
     ]);
 
     const operatorIds = [...new Set(requests.map((r) => r.assignedOperatorId).filter(Boolean))];
-    const operators = await User.find({ _id: { $in: operatorIds } }).select("name email phone role").lean();
+    const operators = await User.find({ _id: { $in: operatorIds } }).select("name email phone role image").lean();
     const operatorMap = new Map(operators.map((o) => [String(o._id), toPublicUser(o)]));
 
     res.json({

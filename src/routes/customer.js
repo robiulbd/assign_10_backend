@@ -163,10 +163,10 @@ router.get(
     if (status && status !== "ALL") filter.status = status;
 
     const sort = buildSort(req.query.sort, {
-      newest: "createdAt",
-      oldest: "createdAt",
-      pickup: "pickup.preferredDate",
-      amount: "estimatedFee",
+      newest: { field: "createdAt", order: -1 },
+      oldest: { field: "createdAt", order: 1 },
+      pickup: { field: "pickup.preferredDate", order: -1 },
+      amount: { field: "estimatedFee", order: -1 },
     });
 
     const [requests, total] = await Promise.all([
