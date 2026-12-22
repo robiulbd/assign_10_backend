@@ -26,6 +26,8 @@ const allowedOrigins = [
     ...parseOrigins(frontendUrl),
     ...parseOrigins(process.env.CORS_ORIGINS || ""),
     betterAuthUrl,
+    // Add the known production frontend origin to prevent CORS blocks if FRONTEND_URL is missing
+    "https://assign-10-frontend.vercel.app",
     ...(!isProduction ? ["http://localhost:3000", "http://127.0.0.1:3000"] : []),
   ]),
 ];

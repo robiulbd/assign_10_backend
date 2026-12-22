@@ -35,6 +35,7 @@ async function createApp(auth, db) {
     cors({
       origin(origin, callback) {
         if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+        console.warn(`[cors] Blocked origin: ${origin}. Allowed:`, Array.from(allowedOrigins));
         return callback(null, false);
       },
       credentials: true,
@@ -53,22 +54,28 @@ async function createApp(auth, db) {
   );
   if (!env.isProduction) app.use(morgan("dev"));
 
-  // Better Auth handles every /api/auth/* endpoint (email/password, Google OAuth,
-  // sessions, JWT /token and JWKS /jwks). It must run before express.json().
-  app.all("/api/auth/*splat", toNodeHandler(auth));
+  // Better Auth handles every /api/auth/* endpoint.
+  // We only mount it if auth was successfully initialized.
+  if (auth) {
+    app.all("/api/auth/*splat", toNodeHandler(auth));
+  } else {
+    app.all("/api/auth/*", (req, res) => {
+      res.status(503).json({ error: "Authentication service is unavailable (database connection failed)." });
+    });
+  }
 
   app.use(express.json({ limit: "2mb" }));
   app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
   // Serve uploaded images (local fallback for Cloudinary) and seeded category artwork.
-  await fs.mkdir(uploadsDir, { recursive: true });
+  await fs.mkdir(uploadsDir, { recursive: true }).catch(() => {});
   app.use("/uploads", express.static(uploadsDir, { maxAge: "7d", fallthrough: true }));
   app.use("/static", express.static(path.resolve(__dirname, "../public"), { maxAge: "1d" }));
 
   app.get("/", (_req, res) => {
     res.json({
       name: "EcoLoop Smart Waste Collection & Recycling API",
-      status: "running",
+      status: db ? "running" : "degraded (no database)",
       docs: {
         health: "/api/health",
         config: "/api/config",
@@ -88,7 +95,7 @@ async function createApp(auth, db) {
 
   app.use("/api", (_req, _res, next) => next(new ApiError(404, "API endpoint not found.")));
 
-  // Central error handler: consistent JSON errors for validation, auth, uploads and server errors.
+  // Central error handler
   app.use((error, _req, res, _next) => {
     if (res.headersSent) return;
     let status = error.status || error.statusCode || 500;
@@ -125,35 +132,23 @@ async function createApp(auth, db) {
   return app;
 }
 
-async function start() {
-  const { db } = await connectDatabase();
-  const auth = createAuth(db);
-  const app = await createApp(auth, db);
+// Global initialization using top-level await (supported in Node.js 14.8+ / ESM)
+const { db: mainDb } = await connectDatabase().catch((err) => {
+  console.error("[server] Database connection failed during startup:", err.message);
+  return { db: null };
+});
 
-  if (env.autoSeed) {
-    try {
-      const result = await seedDatabase(auth);
-      if (result.seeded) {
-        console.log("[seed] Demo data ready:", JSON.stringify(result.accounts));
-        console.log("[seed] Demo logins -> admin: admin@ecoloop.local / Admin@12345 | operator: operator@ecoloop.local / Operator@12345 | customer: customer@ecoloop.local / Customer@12345");
-      } else {
-        console.log(`[seed] Existing data found. Admin account: ${result.adminEmail}`);
-      }
-    } catch (error) {
-      console.error("[seed] Auto-seed failed:", error.message);
-      await ensureAdminAccount(auth).catch((e) => console.error("[seed] Admin setup failed:", e.message));
-    }
-  } else {
-    const admin = await ensureAdminAccount(auth);
-    console.log(`[setup] Admin account ensured: ${admin.email}`);
-  }
+const mainAuth = mainDb ? createAuth(mainDb) : null;
+const mainApp = await createApp(mainAuth, mainDb);
 
-  const server = app.listen(env.port, () => {
-    console.log(`[server] EcoLoop API listening on ${env.betterAuthUrl}`);
+if (env.autoSeed && mainAuth) {
+  seedDatabase(mainAuth).catch((err) => console.error("[seed] Auto-seed failed:", err.message));
+}
+
+if (!process.env.VERCEL) {
+  const server = mainApp.listen(env.port, () => {
+    console.log(`[server] EcoLoop API listening on port ${env.port}`);
     console.log(`[server] Frontend origin: ${env.frontendUrl}`);
-    console.log(`[server] Payment gateway: ${env.sslcommerzEnabled ? `SSLCommerz (${env.sslcommerzIsLive ? "live" : "sandbox"})` : "local demo gateway (set SSLCOMMERZ_STORE_ID/SSLCOMMERZ_STORE_PASSWORD for SSLCommerz)"}`);
-    console.log(`[server] AI assistant: ${env.geminiApiKey ? `Gemini (${env.geminiModel})` : "offline demo responder (set GEMINI_API_KEY for Gemini)"}`);
-    console.log(`[server] Image uploads: ${env.cloudinaryEnabled ? "Cloudinary" : "local /uploads storage"}`);
   });
 
   server.on("error", (error) => {
@@ -170,7 +165,4 @@ async function start() {
   process.on("SIGTERM", shutdown);
 }
 
-start().catch((error) => {
-  console.error("[server] Fatal startup error:", error);
-  process.exit(1);
-});
+export default mainApp;
