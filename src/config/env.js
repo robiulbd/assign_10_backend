@@ -37,7 +37,7 @@ export const env = {
   setupSecret: process.env.SETUP_SECRET || "",
 
   geminiApiKey: process.env.GEMINI_API_KEY || "",
-  geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
   sslcommerzStoreId: process.env.SSLCOMMERZ_STORE_ID || "",
   sslcommerzStorePassword: process.env.SSLCOMMERZ_STORE_PASSWORD || "",
   sslcommerzIsLive: bool(process.env.SSLCOMMERZ_IS_LIVE, false),

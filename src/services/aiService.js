@@ -228,26 +228,38 @@ export async function chatWithAssistant(messages) {
       signal: AbortSignal.timeout(30000),
     });
   } catch (error) {
-    console.error("[ai] Gemini request failed:", error.message);
-    throw new ApiError(502, "The AI assistant could not be reached right now. Please try again in a moment.");
+    console.error("[ai] Gemini request failed, using offline guide:", error.message);
+    return offlineFallback(sanitized);
   }
 
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
-    console.error("[ai] Gemini API error:", response.status, errText.slice(0, 300));
-    throw new ApiError(502, "The AI assistant returned an error. Please try again in a moment.");
+    console.error("[ai] Gemini API error, using offline guide:", response.status, errText.slice(0, 300));
+    return offlineFallback(sanitized);
   }
 
-  const data = await response.json();
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    return offlineFallback(sanitized);
+  }
   const reply = (data.candidates?.[0]?.content?.parts || [])
     .map((part) => part.text || "")
     .join("")
     .trim();
 
   if (!reply) {
-    throw new ApiError(502, "The AI assistant did not return a response. Please rephrase your question.");
+    console.error("[ai] Gemini returned an empty reply, using offline guide.");
+    return offlineFallback(sanitized);
   }
   return { reply, mode: "gemini" };
+}
+
+// When Gemini is unreachable or errors, keep the assistant useful by answering
+// with the built-in recycling guide instead of failing the request.
+function offlineFallback(messages) {
+  return { reply: demoAssistantReply(messages), mode: "demo", fallback: true };
 }
 
 export { SYSTEM_INSTRUCTION };
