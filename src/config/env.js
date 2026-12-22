@@ -14,14 +14,19 @@ const betterAuthUrl = (process.env.BETTER_AUTH_URL || `http://localhost:${port}`
 const mongoUri = process.env.MONGODB_URI || "";
 
 const isProduction = nodeEnv === "production";
+
+const parseOrigins = (value) =>
+  String(value)
+    .split(",")
+    .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+
 const allowedOrigins = [
-  ...new Set(
-    [
-      frontendUrl,
-      betterAuthUrl,
-      ...(!isProduction ? ["http://localhost:3000", "http://127.0.0.1:3000"] : []),
-    ].filter(Boolean)
-  ),
+  ...new Set([
+    ...parseOrigins(frontendUrl),
+    betterAuthUrl,
+    ...(!isProduction ? ["http://localhost:3000", "http://127.0.0.1:3000"] : []),
+  ]),
 ];
 
 export const env = {
