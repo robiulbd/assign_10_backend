@@ -9,7 +9,7 @@ export function createAuth(db) {
     baseURL: env.betterAuthUrl,
     basePath: "/api/auth",
     secret: env.betterAuthSecret,
-    trustedOrigins: [...new Set([env.frontendUrl, env.betterAuthUrl, "http://localhost:3000", "http://127.0.0.1:3000"].filter(Boolean))],
+    trustedOrigins: env.allowedOrigins,
     database: mongodbAdapter(db),
     emailAndPassword: {
       enabled: true,

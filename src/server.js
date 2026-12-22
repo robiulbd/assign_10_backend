@@ -21,8 +21,6 @@ import { ensureAdminAccount, seedDatabase } from "./seed/seed.js";
 import { activeGateway } from "./services/paymentService.js";
 import { uploadsDir } from "./services/uploadService.js";
 import { ApiError } from "./utils/http.js";
-const cors = require("cors");
-app.use(cors({ origin: true, credentials: true }));
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -32,9 +30,7 @@ async function createApp(auth, db) {
   app.locals.auth = auth;
   app.locals.db = db;
 
-  const allowedOrigins = new Set(
-    [env.frontendUrl, env.betterAuthUrl, "http://localhost:3000", "http://127.0.0.1:3000"].filter(Boolean)
-  );
+  const allowedOrigins = new Set(env.allowedOrigins);
   app.use(
     cors({
       origin(origin, callback) {

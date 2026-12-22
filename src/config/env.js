@@ -13,12 +13,24 @@ const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:3000").replac
 const betterAuthUrl = (process.env.BETTER_AUTH_URL || `http://localhost:${port}`).replace(/\/$/, "");
 const mongoUri = process.env.MONGODB_URI || "";
 
+const isProduction = nodeEnv === "production";
+const allowedOrigins = [
+  ...new Set(
+    [
+      frontendUrl,
+      betterAuthUrl,
+      ...(!isProduction ? ["http://localhost:3000", "http://127.0.0.1:3000"] : []),
+    ].filter(Boolean)
+  ),
+];
+
 export const env = {
   nodeEnv,
-  isProduction: nodeEnv === "production",
+  isProduction,
   port,
   frontendUrl,
   betterAuthUrl,
+  allowedOrigins,
   betterAuthSecret: process.env.BETTER_AUTH_SECRET || "ecoloop-dev-secret-change-me-please-32chars",
   mongoUri,
   mongoDbName: process.env.MONGODB_DB_NAME || "ecoloop",
