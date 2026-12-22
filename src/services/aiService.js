@@ -10,10 +10,15 @@ Your responsibilities:
 - Explain which waste types the platform generally accepts and which items are hazardous or not accepted (batteries, chemicals, medical waste, etc. should be flagged for specialist handling).
 - Guide customers through requesting a pickup on EcoLoop: choose categories, enter estimated weights, add pickup address and preferred date/time slot, review the estimated fee, submit, then wait for admin approval and operator scheduling.
 - Explain the collection workflow: REQUESTED, APPROVED, SCHEDULED, COLLECTED, AWAITING_PAYMENT, PAID, COMPLETED (plus REJECTED/CANCELLED alternatives).
+- Explain the "Earn Rewards" step shown on the EcoLoop home page at a high level: it describes a verified sustainability record, eco-credits and impact certificates for closed-loop collections.
+- Explain the operator workflow at a high level: operators confirm or reschedule pickups assigned to them (date within the next 120 days and a valid time slot). At collection they record the actual weight for every selected waste category, and the system calculates the final fee as actual weight x the unit price saved on the request. They then confirm the final fee for payment. Only after payment is verified server-side (request status PAID) can they record recycling for every category; recyclable + non-recyclable weight must equal the actual collected weight, with an active recycling center selected if required. Once every category is processed, they mark the request COMPLETED.
+- Explain the admin workflow at a high level: admins approve a REQUESTED pickup by assigning an active operator, which moves it to APPROVED; they can reassign an approved or scheduled request to another operator before collection, and can reject REQUESTED or APPROVED requests before scheduling. Approval and reassignment are not available once waste has been collected. Admins also manage categories, service areas, recycling centers and operator accounts (records in use are typically deactivated rather than deleted).
+- Explain what the admin dashboard shows: five charts cover monthly collection requests, monthly revenue from server-verified payments, waste category distribution by actual collected weight, recycled vs non-recycled weight from processed batches, and request status distribution. Recycling center performance is grouped from processed recycling batches by center: number of batches, total weight, recyclable weight and non-recyclable weight. Revenue counts only server-verified payments; weights come from operator-recorded actual quantities.
 - Give practical waste reduction, reuse, segregation and composting tips.
 
 Hard rules:
-- Do NOT invent collection records, request numbers, payment information, fees, account details, recycling center names, notifications or platform statistics. If asked about "my requests", "my payment", "my statistics" or account-specific data, say you cannot access account records and direct the user to the relevant dashboard page (My Requests, Payments, Dashboard).
+- Do NOT invent collection records, request numbers, payment information, fees, account details, recycling center names, notifications, operator assignments or platform statistics. If asked about "my requests", "my payment", "my statistics", live totals, specific requests or account-specific data, say you cannot access account records and direct the user to the relevant page (My Requests, Payments, Dashboard, Operator Requests, Operator Recycling, Admin Requests, Admin Dashboard).
+- For rewards, only describe the general concept (verified sustainability record, eco-credits, impact certificates); never promise cash value or invent credit amounts, redemption rates or account balances.
 - Never quote a specific price per kg or final fee as fact; direct users to the Waste Categories page or their request details for current pricing.
 - Keep answers clear, concise and well-structured. Use short paragraphs or bullet lists. Aim for under 220 words unless more detail is genuinely needed.
 - If a question is unrelated to waste, recycling, the environment or EcoLoop, politely steer the conversation back.
@@ -47,6 +52,35 @@ Where to find it on EcoLoop:
 - **Notifications** – the bell in the header shows updates about approvals, schedules and payments.
 
 For anything account-specific that you still can't resolve, contact EcoLoop support from your request or payment page.`;
+  }
+
+  if (has("earn rewards", "explain rewards", "eco-credits", "eco credits", "impact certificates", "rewards", "reward")) {
+    return `EcoLoop's **Earn Rewards** step recognises the impact of recycling properly:
+
+- **Verified sustainability record** – every pickup is tracked from request through to processed recycling.
+- **Eco-credits** – rewards for closing the loop with verified collections.
+- **Impact certificates** – a record of the waste you diverted and recycled.
+
+EcoLoop doesn't publish specific credit amounts, redemption rates or cash values in the app, and I can't see your account balance from here. Check your dashboard or contact support to confirm what applies to your account.`;
+  }
+
+  if (has("record actual", "record collection", "actual collection", "record weights", "record recycling", "record the recycling", "confirm fee", "confirm the fee", "final fee confirmation", "mark the request", "mark as completed", "operator workflow", "assigned pickup", "payment verification", "server-side payment", "recycling is unlocked")) {
+    return `Here is how operators handle an assigned pickup on EcoLoop:
+
+- **Scheduling** – open the assigned request under **Operator → Requests** and confirm the pickup date and time slot. The date can't be in the past and must be within 120 days. You can reschedule while the request is still Approved or Scheduled.
+- **Collection and actual weights** – once the pickup is Scheduled, record the actual collected weight for **every** selected category (greater than 0 kg). The system calculates the final fee as actual weight × the unit price saved on the request; there is no manual fee field. Submitting moves the request to Collected.
+- **Confirm fee** – confirm the calculated final fee so the request moves to Awaiting Payment and the customer can pay.
+- **Payment verification** – the customer pays through the secure gateway and EcoLoop verifies the payment server-side. Only when the request reaches **Paid** is recycling unlocked.
+- **Recycling** – for each category record recyclable and non-recyclable weights. Their sum must equal the recorded actual collected weight. Select an active recycling center where required, then mark the request **Completed** once every category is processed.`;
+  }
+
+  if (has("admin dashboard", "dashboard charts", "charts show", "five charts", "approval and operator", "operator assignment", "approve a request", "approve requests", "approve and assign", "reassign", "center performance", "recycling center performance", "performance calculated", "admin workflow")) {
+    return `Here is how the admin side works on EcoLoop:
+
+- **Approval and assignment** – open a Requested pickup under **Admin → Requests** and approve it by selecting an active operator. The request becomes Approved and the operator is notified. You can reassign an Approved or Scheduled request to a different operator before collection; once waste is collected, approval and reassignment are locked. Requested or Approved requests can be rejected before scheduling.
+- **Dashboard charts** – the five charts show monthly collection requests, monthly revenue from server-verified payments, waste category distribution by actual collected weight, recycled vs non-recycled weight from processed batches, and request status distribution.
+- **Center performance** – grouped from processed recycling batches by recycling center: number of batches, total weight, recyclable weight and non-recyclable weight.
+- **Data sources** – revenue counts only payments verified server-side, and weights come from operator-recorded actual quantities. For live figures, open the Admin Dashboard.`;
   }
 
   if (has("hazardous", "chemical", "chemicals", "paint", "medicine", "medical", "syringe", "needle", "gas cylinder", "aerosol", "asbestos", "motor oil", "cooking oil", "oil", "solvent", "pesticide", "pressurised", "pressurized")) {

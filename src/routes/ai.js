@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireCustomer } from "../middleware/auth.js";
+import { requireAuth } from "../middleware/auth.js";
 import { chatWithAssistant } from "../services/aiService.js";
 import { ApiError, asyncHandler } from "../utils/http.js";
 
@@ -7,7 +7,7 @@ const router = Router();
 
 router.post(
   "/chat",
-  requireCustomer,
+  requireAuth,
   asyncHandler(async (req, res) => {
     const messages = req.body?.messages;
     if (!Array.isArray(messages) || messages.length === 0) {
