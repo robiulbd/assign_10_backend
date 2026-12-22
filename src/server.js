@@ -30,9 +30,7 @@ async function createApp(auth, db) {
   app.locals.auth = auth;
   app.locals.db = db;
 
-  // Explicitly handle OPTIONS for all routes
-  app.options("*", cors());
-  
+  // The cors middleware also answers every preflight OPTIONS request.
   app.use(
     cors({
       origin: true,
@@ -52,11 +50,12 @@ async function createApp(auth, db) {
   if (!env.isProduction) app.use(morgan("dev"));
 
   // Better Auth handles every /api/auth/* endpoint.
-  // We mount it as a handler.
+  // Express 5 requires a named wildcard (*splat) and app.all keeps the full
+  // path in req.url, which Better Auth needs to match its basePath.
   if (auth) {
-    app.use("/api/auth", toNodeHandler(auth));
+    app.all("/api/auth/*splat", toNodeHandler(auth));
   } else {
-    app.all("/api/auth/*", (req, res) => {
+    app.all("/api/auth/*splat", (req, res) => {
       res.status(503).json({ error: "Authentication service is unavailable (database connection failed)." });
     });
   }

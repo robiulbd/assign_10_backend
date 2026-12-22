@@ -10,7 +10,12 @@ const bool = (value, fallback = false) => {
 const port = Number(process.env.PORT || 5001);
 const nodeEnv = process.env.NODE_ENV || "development";
 const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
-const betterAuthUrl = (process.env.BETTER_AUTH_URL || process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${port}`).replace(/\/$/, "");
+// Prefer an explicit BETTER_AUTH_URL, then Vercel's production domain, then the
+// per-deployment URL, and finally localhost for local development.
+const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+const betterAuthUrl = (
+  process.env.BETTER_AUTH_URL || (vercelHost ? `https://${vercelHost}` : `http://localhost:${port}`)
+).replace(/\/$/, "");
 const mongoUri = process.env.MONGODB_URI || "";
 
 const isProduction = nodeEnv === "production";
