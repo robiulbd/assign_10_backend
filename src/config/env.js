@@ -10,7 +10,7 @@ const bool = (value, fallback = false) => {
 const port = Number(process.env.PORT || 5001);
 const nodeEnv = process.env.NODE_ENV || "development";
 const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
-const betterAuthUrl = (process.env.BETTER_AUTH_URL || `http://localhost:${port}`).replace(/\/$/, "");
+const betterAuthUrl = (process.env.BETTER_AUTH_URL || process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${port}`).replace(/\/$/, "");
 const mongoUri = process.env.MONGODB_URI || "";
 
 const isProduction = nodeEnv === "production";
