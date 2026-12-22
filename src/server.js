@@ -21,6 +21,8 @@ import { ensureAdminAccount, seedDatabase } from "./seed/seed.js";
 import { activeGateway } from "./services/paymentService.js";
 import { uploadsDir } from "./services/uploadService.js";
 import { ApiError } from "./utils/http.js";
+const cors = require("cors");
+app.use(cors({ origin: true, credentials: true }));
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
