@@ -1,7 +1,6 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/api/auth/(.*)", "destination": "src/server.js" },
     { "source": "/(.*)", "destination": "src/server.js" }
   ]
 }

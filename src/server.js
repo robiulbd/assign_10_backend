@@ -30,14 +30,16 @@ async function createApp(auth, db) {
   app.locals.auth = auth;
   app.locals.db = db;
 
+  // Explicitly handle OPTIONS for all routes
+  app.options("*", cors());
+  
   app.use(
     cors({
-      origin: true, // Mirror the origin header (required for credentials: true with multiple origins)
+      origin: true,
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization"],
       exposedHeaders: ["set-auth-jwt"],
-      optionsSuccessStatus: 204,
     })
   );
   app.use(
@@ -50,11 +52,11 @@ async function createApp(auth, db) {
   if (!env.isProduction) app.use(morgan("dev"));
 
   // Better Auth handles every /api/auth/* endpoint.
-  // We mount it using a catch-all to ensure Better Auth's internal routing works.
+  // We mount it as a handler.
   if (auth) {
-    app.all("/api/auth*", toNodeHandler(auth));
+    app.use("/api/auth", toNodeHandler(auth));
   } else {
-    app.all("/api/auth*", (req, res) => {
+    app.all("/api/auth/*", (req, res) => {
       res.status(503).json({ error: "Authentication service is unavailable (database connection failed)." });
     });
   }
