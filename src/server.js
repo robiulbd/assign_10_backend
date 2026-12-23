@@ -37,7 +37,7 @@ async function createApp(auth, db) {
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "Authorization"],
-      exposedHeaders: ["set-auth-jwt"],
+      exposedHeaders: ["set-auth-jwt", "set-auth-token"],
     })
   );
   app.use(

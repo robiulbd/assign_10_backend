@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
-import { jwt } from "better-auth/plugins";
+import { bearer, jwt, oauthPopup } from "better-auth/plugins";
 import { env } from "../config/env.js";
 
 /**
@@ -87,6 +87,11 @@ export function createAuth(db) {
       },
     },
     plugins: [
+      // The frontend and API live on different hosts, where browsers with
+      // third-party cookies disabled drop the session cookie. `bearer` lets
+      // the client authenticate with `Authorization: Bearer <session token>`
+      // instead; it also exposes the token as `set-auth-token` after sign-in.
+      bearer(),
       jwt({
         jwt: {
           issuer: env.betterAuthUrl,
@@ -105,6 +110,10 @@ export function createAuth(db) {
           disablePrivateKeyEncryption: true,
         },
       }),
+      // Google sign-in in a popup finishes on the API origin and posts the
+      // session token back to the frontend, so it also works when third-party
+      // cookies are blocked. Regular redirect OAuth is unaffected.
+      ...(env.googleEnabled ? [oauthPopup()] : []),
     ],
   });
 }
