@@ -6,15 +6,35 @@ import { env } from "../config/env.js";
 let memoryServer = null;
 let mongoClient = null;
 
-function resolveDbName(uri) {
+const INVALID_DB_NAME_CHARS = /[\/\\. "$*<>:|?\x00]/;
+
+function sanitizeDbName(name, fallback = "ecoloop") {
+  const candidate = String(name || "").trim();
+  if (!candidate || candidate.length > 63 || INVALID_DB_NAME_CHARS.test(candidate)) return fallback;
+  return candidate;
+}
+
+/**
+ * Extracts the database name from a MongoDB connection string.
+ * Supports URIs with or without a trailing slash or database path, e.g.
+ *   mongodb+srv://user:pass@cluster0.example.net?retryWrites=true
+ *   mongodb+srv://user:pass@cluster0.example.net/?retryWrites=true
+ *   mongodb+srv://user:pass@cluster0.example.net/ecoloop?retryWrites=true
+ * Falls back to MONGODB_DB_NAME (default "ecoloop") when no valid path exists.
+ */
+export function resolveDbName(uri) {
   try {
-    const afterProtocol = uri.split("://")[1] || "";
-    const hostAndPath = afterProtocol.split("?")[0];
-    const path = hostAndPath.slice(hostAndPath.indexOf("/") + 1);
-    return path || env.mongoDbName;
+    const withoutScheme = String(uri).replace(/^mongodb(\+srv)?:\/\//i, "");
+    // Use the last "@" so passwords containing "@" do not confuse host detection.
+    const hostAndPath = withoutScheme.slice(withoutScheme.lastIndexOf("@") + 1);
+    const slashIndex = hostAndPath.indexOf("/");
+    const rawPath = slashIndex === -1 ? "" : hostAndPath.slice(slashIndex + 1).split("?")[0];
+    const path = decodeURIComponent(rawPath).trim();
+    if (path) return sanitizeDbName(path, sanitizeDbName(env.mongoDbName));
   } catch {
-    return env.mongoDbName;
+    // Fall through to the configured default database name.
   }
+  return sanitizeDbName(env.mongoDbName);
 }
 
 export async function connectDatabase() {

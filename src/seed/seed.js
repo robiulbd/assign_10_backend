@@ -685,3 +685,73 @@ export async function seedDatabase(auth, { force = false } = {}) {
     },
   };
 }
+
+/**
+ * Idempotent repair for databases seeded by older builds. Runs on every boot
+ * once the database is connected and only touches records that break a hard
+ * invariant:
+ *  - completedAt must be null unless the request is COMPLETED (older seeds set
+ *    it for every request, even REQUESTED/SCHEDULED ones).
+ *  - SCHEDULED requests must have a concrete schedule and must end their
+ *    statusHistory with SCHEDULED (older seeds left `scheduledFuture` rows
+ *    without either).
+ */
+export async function repairLegacyData() {
+  const summary = { completedAtCleared: 0, schedulesRepaired: 0, historyRepaired: 0 };
+
+  const cleared = await CollectionRequest.updateMany(
+    { status: { $ne: "COMPLETED" }, completedAt: { $ne: null } },
+    { $set: { completedAt: null } }
+  );
+  summary.completedAtCleared = cleared.modifiedCount || 0;
+
+  const now = new Date();
+  const scheduled = await CollectionRequest.find({ status: "SCHEDULED" });
+  for (const request of scheduled) {
+    let changed = false;
+    const schedule = request.schedule || {};
+    const existingDate = schedule.date ? new Date(schedule.date) : null;
+    const hasValidDate = Boolean(existingDate && !Number.isNaN(existingDate.getTime()));
+    const existingSlot = String(schedule.timeSlot || "").trim();
+    const existingConfirmedAt = schedule.confirmedAt ? new Date(schedule.confirmedAt) : null;
+    const hasValidConfirmedAt = Boolean(existingConfirmedAt && !Number.isNaN(existingConfirmedAt.getTime()));
+
+    if (!hasValidDate || !existingSlot) {
+      request.schedule = {
+        date: hasValidDate ? existingDate : daysFromNow(2, 10),
+        timeSlot: existingSlot || "10:00 - 13:00",
+        confirmedAt: hasValidConfirmedAt ? existingConfirmedAt : now,
+      };
+      changed = true;
+      summary.schedulesRepaired += 1;
+    }
+
+    const history = request.statusHistory || [];
+    if (history.at(-1)?.status !== "SCHEDULED") {
+      const operator = request.assignedOperatorId
+        ? await User.findById(request.assignedOperatorId).select("name").lean()
+        : null;
+      history.push({
+        status: "SCHEDULED",
+        at: request.schedule.confirmedAt || now,
+        byName: operator?.name || "Operator",
+        byRole: "operator",
+        note: `Pickup schedule confirmed for ${new Date(request.schedule.date).toDateString()}, ${request.schedule.timeSlot}.`,
+      });
+      request.statusHistory = history;
+      changed = true;
+      summary.historyRepaired += 1;
+    }
+
+    if (changed) await request.save();
+  }
+
+  const total = summary.completedAtCleared + summary.schedulesRepaired + summary.historyRepaired;
+  if (total > 0) {
+    console.log(
+      `[seed] Repaired legacy data: ${summary.completedAtCleared} stray completedAt value(s) cleared, ` +
+        `${summary.schedulesRepaired} schedule(s) and ${summary.historyRepaired} status history entr${summary.historyRepaired === 1 ? "y" : "ies"} restored.`
+    );
+  }
+  return summary;
+}

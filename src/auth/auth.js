@@ -3,6 +3,37 @@ import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { jwt } from "better-auth/plugins";
 import { env } from "../config/env.js";
 
+/**
+ * The JWT plugin keeps its EdDSA signing key pair in the shared `jwks`
+ * collection. Older builds encrypted the private key with BETTER_AUTH_SECRET,
+ * so rotating the secret (or running local + production against the same
+ * database with different secrets) made `/api/auth/token` fail with
+ * "Failed to decrypt private key".
+ *
+ * The key is now stored unencrypted (`disablePrivateKeyEncryption: true`) so
+ * every deployment sharing the database can sign with the same key pair.
+ * This removes any legacy encrypted key; Better Auth creates a fresh key on
+ * the next token/JWKS request. It is safe to run on every boot.
+ */
+export async function removeLegacyEncryptedJwks(db) {
+  const keys = await db.collection("jwks").find({}, { projection: { privateKey: 1 } }).toArray();
+  const legacyIds = keys
+    .filter((key) => {
+      try {
+        const parsed = JSON.parse(key.privateKey);
+        // Plaintext keys are stored as a JSON Web Key object ({ kty, crv, d, ... }).
+        return !parsed || typeof parsed !== "object" || !parsed.kty;
+      } catch {
+        return true;
+      }
+    })
+    .map((key) => key._id);
+  if (!legacyIds.length) return 0;
+  await db.collection("jwks").deleteMany({ _id: { $in: legacyIds } });
+  console.log(`[auth] Removed ${legacyIds.length} legacy encrypted JWT signing key(s); a fresh key will be created automatically.`);
+  return legacyIds.length;
+}
+
 export function createAuth(db) {
   return betterAuth({
     appName: "EcoLoop",
@@ -61,6 +92,11 @@ export function createAuth(db) {
             name: user.name,
             role: user.role || "customer",
           }),
+        },
+        jwks: {
+          // Keep the shared signing key readable by every deployment that uses
+          // the same database, regardless of its own BETTER_AUTH_SECRET.
+          disablePrivateKeyEncryption: true,
         },
       }),
     ],

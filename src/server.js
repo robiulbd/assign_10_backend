@@ -6,7 +6,7 @@ import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
 import { toNodeHandler } from "better-auth/node";
-import { createAuth } from "./auth/auth.js";
+import { createAuth, removeLegacyEncryptedJwks } from "./auth/auth.js";
 import { env } from "./config/env.js";
 import { connectDatabase } from "./db/connect.js";
 import accountRoutes from "./routes/account.js";
@@ -17,7 +17,7 @@ import operatorRoutes from "./routes/operator.js";
 import paymentRoutes from "./routes/payments.js";
 import publicRoutes from "./routes/public.js";
 import uploadRoutes from "./routes/uploads.js";
-import { ensureAdminAccount, seedDatabase } from "./seed/seed.js";
+import { ensureAdminAccount, repairLegacyData, seedDatabase } from "./seed/seed.js";
 import { activeGateway } from "./services/paymentService.js";
 import { uploadsDir } from "./services/uploadService.js";
 import { ApiError } from "./utils/http.js";
@@ -156,6 +156,14 @@ const { db: mainDb, error: startupError } = await connectDatabase().catch((err) 
   return { db: null, error: err };
 });
 
+if (mainDb) {
+  await removeLegacyEncryptedJwks(mainDb).catch((err) => {
+    console.error("[auth] Could not clean up legacy JWT signing keys:", err.message);
+  });
+  await repairLegacyData().catch((err) => {
+    console.error("[seed] Could not repair legacy data:", err.message);
+  });
+}
 const mainAuth = mainDb ? createAuth(mainDb) : null;
 const mainApp = await createApp(mainAuth, mainDb);
 mainApp.locals.dbError = startupError || null;
