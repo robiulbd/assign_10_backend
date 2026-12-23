@@ -56,7 +56,10 @@ async function createApp(auth, db) {
     app.all("/api/auth/*splat", toNodeHandler(auth));
   } else {
     app.all("/api/auth/*splat", (req, res) => {
-      res.status(503).json({ error: "Authentication service is unavailable (database connection failed)." });
+      const message = "Authentication service is unavailable (database connection failed).";
+      // `message` mirrors Better Auth's error shape so the frontend auth client
+      // can surface the real cause instead of falling back to "invalid credentials".
+      res.status(503).json({ error: message, message });
     });
   }
 
@@ -69,15 +72,29 @@ async function createApp(auth, db) {
   app.use("/static", express.static(path.resolve(__dirname, "../public"), { maxAge: "1d" }));
 
   app.get("/", (_req, res) => {
+    const dbError = app.locals.dbError;
+    let dbErrorDetail = "unknown";
+    if (dbError) {
+      const reason = typeof dbError.message === "string" ? dbError.message.split("\n")[0].slice(0, 220) : "";
+      dbErrorDetail = `${[dbError.name, dbError.code].filter(Boolean).join(" ")}${reason ? `: ${reason}` : ""}`;
+    }
     res.json({
       name: "EcoLoop Smart Waste Collection & Recycling API",
       status: db ? "running" : "degraded (no database)",
+      ...(db ? {} : { dbError: dbErrorDetail }),
       docs: {
         health: "/api/health",
         config: "/api/config",
         auth: "/api/auth",
       },
     });
+  });
+
+  // Database-free endpoints that stay available even when the DB is down.
+  const statelessApiPaths = new Set(["/health", "/config"]);
+  app.use("/api", (req, _res, next) => {
+    if (db || statelessApiPaths.has(req.path)) return next();
+    return next(new ApiError(503, "The EcoLoop database is not connected yet. Please try again shortly."));
   });
 
   app.use("/api", publicRoutes);
@@ -119,8 +136,13 @@ async function createApp(auth, db) {
     }
 
     if (status >= 500) {
-      console.error("[server] Unhandled error:", error);
-      message = env.isProduction ? "Something went wrong on our side. Please try again later." : message;
+      // Deliberate ApiErrors (e.g. 503 database unavailable) carry safe, useful
+      // messages and are not crashes, so keep their message and skip the stack log.
+      const expected = error instanceof ApiError;
+      if (!expected) {
+        console.error("[server] Unhandled error:", error);
+        if (env.isProduction) message = "Something went wrong on our side. Please try again later.";
+      }
     }
     res.status(status).json({ error: message, ...(details ? { details } : {}) });
   });
@@ -129,13 +151,14 @@ async function createApp(auth, db) {
 }
 
 // Global initialization using top-level await (supported in Node.js 14.8+ / ESM)
-const { db: mainDb } = await connectDatabase().catch((err) => {
+const { db: mainDb, error: startupError } = await connectDatabase().catch((err) => {
   console.error("[server] Database connection failed during startup:", err.message);
-  return { db: null };
+  return { db: null, error: err };
 });
 
 const mainAuth = mainDb ? createAuth(mainDb) : null;
 const mainApp = await createApp(mainAuth, mainDb);
+mainApp.locals.dbError = startupError || null;
 
 if (env.autoSeed && mainAuth) {
   seedDatabase(mainAuth).catch((err) => console.error("[seed] Auto-seed failed:", err.message));

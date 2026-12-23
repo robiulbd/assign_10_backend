@@ -173,7 +173,12 @@ const collectionRequestSchema = new Schema(
     recycling: { type: [recyclingItemSchema], default: [] },
     statusHistory: { type: [statusHistorySchema], default: [] },
   },
-  baseOptions("collectionRequests")
+  {
+    ...baseOptions("collectionRequests"),
+    // `collection` is a business field on this schema (pickup proof details),
+    // not Mongoose's internal Collection handle.
+    suppressReservedKeysWarning: true,
+  }
 );
 
 collectionRequestSchema.index({ createdAt: -1 });

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireOperator } from "../middleware/auth.js";
 import { CollectionRequest, RecyclingCenter, TIME_SLOTS, User } from "../models/index.js";
 import { getOperatorDashboardData } from "../services/analyticsService.js";
-import { enrichRequest } from "../services/requestService.js";
+import { enrichRequest, withRecyclingSummary } from "../services/requestService.js";
 import {
   ApiError,
   asyncHandler,
@@ -64,7 +64,7 @@ router.get(
       CollectionRequest.countDocuments(filter),
     ]);
     res.json({
-      requests: requests.map(toPlain),
+      requests: requests.map((doc) => withRecyclingSummary(toPlain(doc))),
       pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
     });
   })
@@ -251,21 +251,7 @@ router.get(
     ]);
 
     res.json({
-      requests: requests.map((doc) => {
-        const plain = toPlain(doc);
-        return {
-          ...plain,
-          recyclingSummary: {
-            totalActualWeight: (plain.recycling || []).reduce((s, i) => s + (i.actualWeight || 0), 0),
-            recyclableWeight: (plain.recycling || []).reduce((s, i) => s + (i.recyclableWeight || 0), 0),
-            nonRecyclableWeight: (plain.recycling || []).reduce((s, i) => s + (i.nonRecyclableWeight || 0), 0),
-            processingStatus:
-              (plain.recycling || []).length === (plain.categories || []).length && plain.recycling.every((i) => i.processingStatus === "PROCESSED")
-                ? "PROCESSED"
-                : "PENDING",
-          },
-        };
-      }),
+      requests: requests.map((doc) => withRecyclingSummary(toPlain(doc))),
       pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
     });
   })

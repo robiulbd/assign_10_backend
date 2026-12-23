@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAdmin } from "../middleware/auth.js";
 import { Area, Category, CollectionRequest, RecyclingCenter, User } from "../models/index.js";
 import { getAdminDashboardData } from "../services/analyticsService.js";
-import { enrichRequest } from "../services/requestService.js";
+import { enrichRequest, withRecyclingSummary } from "../services/requestService.js";
 import {
   ApiError,
   asyncHandler,
@@ -309,7 +309,7 @@ router.post(
     const user = await User.findByIdAndUpdate(
       userId,
       { $set: { role: "operator", phone: fields.phone, isActive: fields.isActive !== false, name: fields.name } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!user) throw new ApiError(500, "Operator account could not be saved.");
     res.status(201).json({
@@ -626,12 +626,14 @@ router.get(
     ]);
 
     const operatorIds = [...new Set(requests.map((r) => r.assignedOperatorId).filter(Boolean))];
-    const operators = await User.find({ _id: { $in: operatorIds } }).select("name email phone role image").lean();
+    const operators = await User.find({ _id: { $in: operatorIds } })
+      .select("name email phone role image isActive createdAt")
+      .lean();
     const operatorMap = new Map(operators.map((o) => [String(o._id), toPublicUser(o)]));
 
     res.json({
       requests: requests.map((r) => {
-        const plain = toPlain(r);
+        const plain = withRecyclingSummary(toPlain(r));
         plain.operator = plain.assignedOperatorId ? operatorMap.get(plain.assignedOperatorId) || null : null;
         return plain;
       }),

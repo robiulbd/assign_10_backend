@@ -37,7 +37,7 @@ router.patch(
     }
     if (!Object.keys(updates).length) throw new ApiError(400, "No profile fields to update.");
 
-    const user = await User.findByIdAndUpdate(req.user.id, { $set: updates }, { new: true });
+    const user = await User.findByIdAndUpdate(req.user.id, { $set: updates }, { returnDocument: "after" });
     if (!user) throw new ApiError(404, "Account not found.");
     res.json({ user: toPublicUser(user), message: "Profile updated successfully." });
   })
@@ -62,7 +62,7 @@ router.patch(
     const notification = await Notification.findOneAndUpdate(
       { _id: req.params.id, userId: req.user.id },
       { $set: { read: true } },
-      { new: true }
+      { returnDocument: "after" }
     ).lean();
     if (!notification) throw new ApiError(404, "Notification not found.");
     res.json({ notification: toPlain(notification) });

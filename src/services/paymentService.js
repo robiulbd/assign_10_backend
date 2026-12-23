@@ -225,7 +225,7 @@ export async function finalizePayment(transactionId, info = {}) {
         },
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!updated) {
@@ -254,7 +254,7 @@ export async function finalizePayment(transactionId, info = {}) {
           metadata: { ...(payment.metadata || {}), ...(info.metadata || {}) },
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     payment.set(savedPayment ? savedPayment.toObject() : { status: "PAID", paidAt: now });
   } catch (error) {

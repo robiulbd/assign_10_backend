@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireCustomer } from "../middleware/auth.js";
 import { Area, Category, CollectionRequest, TIME_SLOTS } from "../models/index.js";
 import { getCustomerDashboardData } from "../services/analyticsService.js";
-import { enrichRequest } from "../services/requestService.js";
+import { enrichRequest, withRecyclingSummary } from "../services/requestService.js";
 import {
   ApiError,
   asyncHandler,
@@ -175,7 +175,7 @@ router.get(
     ]);
 
     res.json({
-      requests: requests.map(toPlain),
+      requests: requests.map((doc) => withRecyclingSummary(toPlain(doc))),
       pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
     });
   })

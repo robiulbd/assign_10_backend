@@ -61,7 +61,7 @@ async function ensureAccount(auth, { name, email, password, phone, role, image =
       user = await User.findByIdAndUpdate(
         result.user.id,
         { $set: { role, phone, isActive: true, name, image } },
-        { new: true }
+        { returnDocument: "after" }
       );
     }
   } else {
@@ -486,7 +486,7 @@ export async function seedDatabase(auth, { force = false } = {}) {
       : null;
 
     const step = def.stepHours || 3;
-    const scheduledAt = def.scheduledAt || null;
+    const scheduledAt = def.scheduledAt || def.scheduledFuture || null;
     const collectedAt = def.collectedAt || null;
     const paidAt = def.paidAt || null;
     const completedAt = def.completedAt || null;
@@ -509,7 +509,7 @@ export async function seedDatabase(auth, { force = false } = {}) {
     } else if (def.status !== "REQUESTED") {
       statusHistory.push({ status: "APPROVED", at: addHours(createdAt, step), byName: admin.name, byRole: "admin", note: `Approved and assigned to operator ${def.operator.name}.` });
       if (scheduledAt) {
-        statusHistory.push({ status: "SCHEDULED", at: addHours(createdAt, 8), byName: def.operator.name, byRole: "operator", note: "Pickup schedule confirmed." });
+        statusHistory.push({ status: "SCHEDULED", at: addHours(createdAt, 8), byName: def.operator.name, byRole: "operator", note: `Pickup schedule confirmed for ${atTime(scheduledAt, 10).toDateString()}, 10:00 - 13:00.` });
       }
       if (collectedAt) {
         statusHistory.push({ status: "COLLECTED", at: collectedAt, byName: def.operator.name, byRole: "operator", note: "Actual weights recorded; final fee calculated by backend." });
@@ -577,7 +577,7 @@ export async function seedDatabase(auth, { force = false } = {}) {
       finalFeeConfirmedAt: def.finalFeeConfirmedAt || (["AWAITING_PAYMENT", "PAID", "COMPLETED"].includes(def.status) && collectedAt ? addHours(collectedAt, 1) : null),
       paidPaymentId: paidAt ? `seed_pay_${requestNumber}` : null,
       paidAt: paidAt || null,
-      completedAt: completedAt || addHours(createdAt, 8),
+      completedAt: completedAt || null,
       cancelledAt: def.status === "CANCELLED" ? addHours(createdAt, 2) : null,
       recycling,
       statusHistory,
