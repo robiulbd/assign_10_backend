@@ -79,6 +79,12 @@ export function createAuth(db) {
       defaultCookieAttributes: env.crossSiteCookies
         ? { sameSite: "none", secure: true, httpOnly: true, path: "/" }
         : { sameSite: "lax", secure: false, httpOnly: true, path: "/" },
+      ipAddress: {
+        // Vercel overwrites these headers with the real client IP. Listing
+        // them in order lets Better Auth's rate limiter key on each client
+        // instead of falling back to one shared bucket for every user.
+        ipAddressHeaders: ["x-real-ip", "x-vercel-forwarded-for", "x-forwarded-for"],
+      },
     },
     plugins: [
       jwt({

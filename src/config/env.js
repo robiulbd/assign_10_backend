@@ -41,6 +41,24 @@ if (isProduction && frontendUrl.includes("localhost")) {
   console.warn("[cors] WARNING: FRONTEND_URL is localhost in production. Set FRONTEND_URL to your production frontend origin (e.g. https://assign-10-frontend.vercel.app) or add it via CORS_ORIGINS, or cross-origin requests will be blocked.");
 }
 
+// Cross-site cookies (SameSite=None; Secure) are required whenever the browser
+// calls the API from a different host than the frontend, e.g. two separate
+// Vercel deployments. SameSite=Lax cookies are withheld on those cross-site
+// fetches, which breaks cookie-authenticated calls like /api/auth/token, so a
+// stale COOKIE_CROSS_SITE=false copied from local .env must not override this.
+const sameHostOrigins = (() => {
+  try {
+    return new URL(frontendUrl).hostname === new URL(betterAuthUrl).hostname;
+  } catch {
+    return false;
+  }
+})();
+const crossSiteByEnv = bool(process.env.COOKIE_CROSS_SITE, isProduction);
+const crossSiteCookies = !sameHostOrigins || crossSiteByEnv;
+if (!sameHostOrigins && process.env.COOKIE_CROSS_SITE !== undefined && !crossSiteByEnv) {
+  console.warn("[auth] Ignoring COOKIE_CROSS_SITE=false: frontend and API use different hosts, so cross-site cookies (SameSite=None; Secure) are required.");
+}
+
 export const env = {
   nodeEnv,
   isProduction,
@@ -53,7 +71,7 @@ export const env = {
   mongoDbName: process.env.MONGODB_DB_NAME || "ecoloop",
   useMemoryDb: bool(process.env.USE_MEMORY_DB, !mongoUri && nodeEnv !== "production"),
   autoSeed: bool(process.env.AUTO_SEED, true),
-  crossSiteCookies: bool(process.env.COOKIE_CROSS_SITE, nodeEnv === "production"),
+  crossSiteCookies,
 
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
